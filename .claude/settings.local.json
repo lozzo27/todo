@@ -167,7 +167,27 @@
       "Bash(git -C /Users/danielesordi/code/todo diff .claude/settings.local.json)",
       "Bash(git -C /Users/danielesordi/code/todo log --oneline .claude/settings.local.json)",
       "Bash(git -C /Users/danielesordi/code/todo add .claude/settings.local.json)",
-      "Bash(git -C /Users/danielesordi/code/todo commit -m ' *)"
+      "Bash(git -C /Users/danielesordi/code/todo commit -m ' *)",
+      "Bash(git -C /Users/danielesordi/code/todo rev-parse HEAD)",
+      "Bash(npm -w e2e run test:a11y)",
+      "Bash(npm -w e2e exec -- playwright test --project=a11y -g \"error state\")",
+      "Bash(E2E_MODE=prod npx playwright test --project=a11y -g \"error state\")",
+      "Bash(node -e ' *)",
+      "Bash(npm -w e2e --prefix /Users/danielesordi/code/todo run test:a11y)",
+      "Bash(npm -w e2e run test)",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff 3873f1e9e2a59b227a9570a69e0cc6732699ee3e -- ':!_bmad-output')",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff 3873f1e9e2a59b227a9570a69e0cc6732699ee3e --stat -- ':!_bmad-output')",
+      "Bash(git -C /Users/danielesordi/code/todo ls-files --others --exclude-standard)",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff 3873f1e9 --stat)",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff 3873f1e9 --stat ':\\(exclude\\)_bmad-output')",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff 3873f1e9 -- .gitignore README.md apps/web/src/components/LoadingState.tsx e2e/package.json e2e/playwright.config.ts)",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff --no-index /dev/null e2e/tests/a11y-helpers.ts)",
+      "Bash(git -C /Users/danielesordi/code/todo --no-pager diff --no-index /dev/null e2e/tests/a11y.spec.ts)",
+      "Bash(git -C /Users/danielesordi/code/todo add .gitignore README.md _bmad-output/implementation-artifacts/spec-a11y-audit-automation.md _bmad-output/implementation-artifacts/deferred-work.md apps/web/src/components/LoadingState.tsx e2e/package.json e2e/playwright.config.ts e2e/tests/a11y-helpers.ts e2e/tests/a11y.spec.ts package-lock.json)",
+      "Bash(command -v code)",
+      "Bash(code -r \"/Users/danielesordi/code/todo\" \"/Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/spec-a11y-audit-automation.md\")",
+      "Read(//opt/homebrew/bin/**)",
+      "Bash(npm audit *)"
     ],
     "additionalDirectories": [
       "/tmp"
