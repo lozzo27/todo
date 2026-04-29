@@ -1,0 +1,37 @@
+{
+  "name": "todo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "packages/shared",
+    "e2e"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail \"npm:dev:*\"",
+    "dev:web": "npm -w apps/web run dev",
+    "dev:api": "npm -w apps/api run dev",
+    "build": "npm -ws --if-present run build",
+    "lint": "eslint .",
+    "typecheck": "npm -ws --if-present run typecheck",
+    "test": "npm run lint && npm run typecheck && npm -ws --if-present run test",
+    "start": "echo 'production start lands in Story 5.3' && exit 0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.13.0",
+    "concurrently": "^9.0.0",
+    "eslint": "^9.13.0",
+    "eslint-plugin-jsx-a11y": "^6.10.0",
+    "eslint-plugin-react": "^7.37.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^15.11.0",
+    "prettier": "^3.3.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.13.0"
+  },
+  "engines": {
+    "node": ">=20",
+    "npm": ">=10"
+  }
+}
