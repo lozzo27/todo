@@ -5,14 +5,18 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "playwright install chromium && playwright test",
-    "test:prod": "playwright install chromium && E2E_MODE=prod playwright test"
+    "test": "playwright install chromium && playwright test --project=chromium",
+    "test:prod": "playwright install chromium && E2E_MODE=prod playwright test --project=chromium",
+    "test:a11y": "playwright install chromium && E2E_MODE=prod playwright test --project=a11y"
   },
   "dependencies": {
     "@todo/shared": "*"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
+    "chrome-launcher": "^1.2.1",
+    "lighthouse": "^12.8.2",
+    "playwright-lighthouse": "^4.0.0",
     "typescript": "~6.0.2"
   }
 }

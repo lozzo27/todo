@@ -94,7 +94,29 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: '**/a11y.spec.ts',
+    },
+    // a11y project only registered in prod mode: Lighthouse audits the prod
+    // bundle, not Vite's dev server (HMR overlay skews scores). Running
+    // `playwright test --project=a11y` without E2E_MODE=prod fails fast with
+    // an unknown-project error instead of silently auditing the wrong target.
+    ...(E2E_MODE === 'prod'
+      ? [
+          {
+            name: 'a11y',
+            testMatch: '**/a11y.spec.ts',
+            use: {
+              ...devices['Desktop Chrome'],
+              launchOptions: { args: ['--remote-debugging-port=9222'] },
+            },
+          },
+        ]
+      : []),
+  ],
   webServer,
   globalTeardown: './global-teardown.ts',
 });

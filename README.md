@@ -64,6 +64,7 @@ e2e/         End-to-end tests (Playwright)
 - **First `npm test` downloads ~150 MB Chromium** for Playwright. Subsequent runs use the cached binary.
 - **Stop `npm run dev` before running `npm test`.** The E2E config sets `reuseExistingServer: false` and Vite uses `--strictPort`, so a running dev instance on `:3000`/`:5173` causes Playwright to fail fast on port collision (intentional — guarantees a hermetic test run that never touches `apps/api/data.db`).
 - The E2E suite uses an isolated SQLite file under `os.tmpdir()`, cleaned up by `globalTeardown` after the run.
+- **Accessibility audits** (Lighthouse via Playwright, WCAG AA): `npm -w e2e run test:a11y`. Boots prod build, runs Lighthouse `accessibility` category against empty / mixed-list / error-state UIs. Threshold = 100. Excluded from `npm test`; run manually or in a dedicated CI gate.
 
 ## Crash test
 
