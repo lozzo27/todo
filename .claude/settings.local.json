@@ -152,7 +152,10 @@
       "Bash(git commit -m ' *)",
       "Bash(code -r \"/Users/danielesordi/code/todo\" \"/Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/spec-dockerize-api-and-web.md\")",
       "Bash(git -C /Users/danielesordi/code/todo log --oneline -5 docker-compose.yml)",
-      "Bash(docker-compose config *)"
+      "Bash(docker-compose config *)",
+      "Bash(docker-compose --profile dev config)",
+      "Bash(docker-compose --profile test config)",
+      "Bash(docker-compose --profile dev --profile test config --services)"
     ],
     "additionalDirectories": [
       "/tmp"

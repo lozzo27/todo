@@ -1,10 +1,16 @@
 name: todo
 
 # SQLite is embedded in the api process (file-backed, WAL mode), so there is
-# no separate database container. Persistence comes from the `todo-data`
-# named volume mounted at /data inside the api container.
+# no separate database container. Production persistence comes from the
+# `todo-data` named volume mounted at /data inside the api container.
+#
+# Profiles:
+#   (default)   prod-style stack: `docker compose up --build`
+#   dev         add live-reload api: `docker compose --profile dev up --build api-dev`
+#   test        add ephemeral test api: `docker compose --profile test up --build api-test`
 
 services:
+  # ===== Production stack (no profile -> always runs) =====
   api:
     build:
       context: .
@@ -54,6 +60,82 @@ services:
       timeout: 3s
       start_period: 5s
       retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== Dev profile: live-reload api =====
+  # Builds only the `deps` stage (node_modules incl. devDeps), bind-mounts
+  # source for tsx --watch reload, ephemeral DB. Run web natively via
+  # `npm run dev` on host (vite proxy /api -> 127.0.0.1:3000 hits this).
+  api-dev:
+    profiles: [dev]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: deps
+    container_name: todo-api-dev
+    init: true
+    working_dir: /app
+    command: ["npm", "-w", "apps/api", "run", "dev"]
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: ${API_DEV_PORT:-3000}
+      DB_PATH: /data/todo.db
+    volumes:
+      - ./apps/api/src:/app/apps/api/src:ro
+      - ./apps/api/package.json:/app/apps/api/package.json:ro
+      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ./packages/shared/package.json:/app/packages/shared/package.json:ro
+      - ./tsconfig.base.json:/app/tsconfig.base.json:ro
+    tmpfs:
+      - /data
+    ports:
+      - "${API_DEV_BIND_ADDR:-127.0.0.1}:${API_DEV_PORT:-3000}:3000"
+    networks:
+      - todo-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== Test profile: ephemeral isolated api for integration/e2e =====
+  # Same prod build, but tmpfs DB + alt port + NODE_ENV=test.
+  # Use with: docker compose --profile test up --build --abort-on-container-exit api-test
+  api-test:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: todo-api-test
+    init: true
+    environment:
+      NODE_ENV: test
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DB_PATH: /data/test.db
+    tmpfs:
+      - /data
+    ports:
+      - "${API_TEST_BIND_ADDR:-127.0.0.1}:${API_TEST_PORT:-4001}:3000"
+    networks:
+      - todo-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
     logging:
       driver: json-file
       options:
