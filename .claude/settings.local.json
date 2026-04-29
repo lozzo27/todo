@@ -1,4 +1,5 @@
 {
+  "enabledMcpjsonServers": ["chrome-devtools"],
   "permissions": {
     "allow": [
       "Bash(npm install *)",
@@ -155,10 +156,19 @@
       "Bash(docker-compose config *)",
       "Bash(docker-compose --profile dev config)",
       "Bash(docker-compose --profile test config)",
-      "Bash(docker-compose --profile dev --profile test config --services)"
+      "Bash(docker-compose --profile dev --profile test config --services)",
+      "Bash(npm i *)",
+      "Bash(npm -w apps/api exec -- vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary)",
+      "Bash(npm -w apps/web exec -- vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary)",
+      "Read(//Users/danielesordi/**)",
+      "Bash(npx -y chrome-devtools-mcp@latest --help)",
+      "Bash(command -v nvm)"
     ],
     "additionalDirectories": [
       "/tmp"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "chrome-devtools"
+  ]
 }
