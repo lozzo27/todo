@@ -1,6 +1,6 @@
 # Story 4.2: Failed mutations surface a retry affordance and preserve user input
 
-Status: review
+Status: done
 
 ## Story
 
@@ -474,3 +474,16 @@ None substantive. The retry button moved out of the `!isEditing` block to a sibl
 
 - 2026-04-29 — Story 4.2 implemented end-to-end. `describeMutationError` helper extracts Problem-Details message; `useDeleteTodo` 404-as-success; NewTodoInput preserves typed text on error + inline retry; TodoItem edit-mode lifecycle inverted (stay in edit until success); aria-live announcement includes error message. All 6 ACs covered. Bundle delta +0.44 KB gz. Status → review.
 - 2026-04-29 — Story 4.2 spec authored. Encodes Problem-Details message extraction, input preservation on failed create + edit, idempotent delete retry, and aria-live error announcement extension. Status → ready-for-dev.
+
+### Review Findings
+
+- [x] [Review][Patch] A1/E4: JSON-parse-of-OK-response wrapped as ApiError → user sees "Response was not valid JSON (status N)" instead of AC2-required network message. Throw plain Error (not ApiError) on OK-body parse failure [`apps/web/src/api/client.ts:36-43`]
+- [x] [Review][Patch] E1: truncate long detail/title at 500 chars to bound aria-live announcement size [`apps/web/src/api/error-message.ts:9-17`]
+- [x] [Review][Patch] E24: NewTodoInput rapid double-submit fires two POSTs; add `if (createTodo.isPending) return;` early-return [`apps/web/src/components/NewTodoInput.tsx:29-41`]
+- [x] [Review][Patch] B9: missing test asserting 404-delete does not light up error border [`apps/web/src/components/TodoItem.test.tsx`]
+- [x] [Review][Patch] E5: AbortError/cancellation routed as "Network error — please retry" surfaces fake retry prompt; add `instanceof DOMException && name === 'AbortError'` short-circuit returning empty string [`apps/web/src/api/error-message.ts`]
+- [x] [Review][Patch] D1 resolution: retry replays originally-submitted payload (not current draft) — document via `title="Retry original submission"` attribute on both retry buttons [`apps/web/src/components/TodoItem.tsx`, `apps/web/src/components/NewTodoInput.tsx`]
+- [x] [Review][Patch] D2 resolution: edit input editable while update.isPending → second Enter silently dropped; disable input via `disabled={update.isPending}` so user sees in-flight feedback [`apps/web/src/components/TodoItem.tsx:215-232`]
+- [x] [Review][Defer] E7: useEffect on update.isSuccess race with new mutation B (theoretical; rapid commit-edit-recommit cycle); generation-counter solution architectural — revisit during Story 4.3 cleanup
+- [x] [Review][Defer] B10: 404-as-success + server-list disagreement could resurrect row via invalidate refetch — rare; current `onSettled: invalidateQueries` self-corrects when server is authoritative
+- [x] [Review][Defer] E14: Escape during update.isPending stuck state — D2 (input disabled) blocks the key event entirely; full mutation cancellation requires AbortController (deferred from Story 1.4 review)

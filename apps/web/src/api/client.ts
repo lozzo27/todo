@@ -35,10 +35,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   try {
     return (await res.json()) as T;
   } catch {
-    throw new ApiError(
-      res.status,
-      null,
-      `Response was not valid JSON (status ${res.status})`,
-    );
+    // Throw plain Error (NOT ApiError) so describeMutationError routes this
+    // to the network-message path rather than surfacing the engine-style
+    // "Response was not valid JSON" text. Story 4.2 AC2.
+    throw new Error(`Response was not valid JSON (status ${res.status})`);
   }
 }

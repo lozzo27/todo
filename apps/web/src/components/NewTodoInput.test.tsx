@@ -183,6 +183,45 @@ describe('NewTodoInput', () => {
     expect(input.value).toBe('buy milk');
   });
 
+  it('rapid double-submit fires exactly one POST (E24 regression)', async () => {
+    let posts = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post('/api/todos', async () => {
+        posts += 1;
+        await gate;
+        return HttpResponse.json(
+          {
+            id: 'srv-1',
+            text: 'a',
+            completed: false,
+            createdAt: '2026-04-28T00:00:00.000Z',
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    renderWithClient(<NewTodoInput />);
+    const input = screen.getByLabelText(/add a todo/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'a' } });
+
+    fireEvent.submit(input.closest('form')!);
+    fireEvent.submit(input.closest('form')!);
+
+    // Wait for the first POST to land on the handler deterministically.
+    await waitFor(() => expect(posts).toBe(1));
+    // Yield once more to let any racing second submit reach MSW.
+    await Promise.resolve();
+    expect(posts).toBe(1);
+
+    release();
+    await waitFor(() => expect(input.value).toBe(''));
+  });
+
   it('error message comes from body.title when no detail is present', async () => {
     server.use(
       http.post('/api/todos', () =>

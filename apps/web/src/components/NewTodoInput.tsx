@@ -28,6 +28,10 @@ export function NewTodoInput() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Guard against rapid double-submit (E24 review): two rapid Enter presses
+    // would fire two POSTs because mutation status flips to pending only on
+    // re-render after mutate() returns synchronously.
+    if (createTodo.isPending) return;
     const result = CreateTodoSchema.safeParse({ text });
     if (!result.success) {
       hintKey.current += 1;
@@ -93,6 +97,8 @@ export function NewTodoInput() {
             type="button"
             onClick={handleRetry}
             disabled={createTodo.isPending}
+            aria-label="Retry original submission"
+            title="Retry original submission"
             className="shrink-0 rounded bg-neutral-100 px-3 py-1 text-sm text-neutral-700 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Retry

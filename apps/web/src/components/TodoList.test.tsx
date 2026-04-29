@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -141,5 +141,57 @@ describe('TodoList', () => {
     await client.refetchQueries({ queryKey: ['todos'] });
 
     expect(screen.getByRole('listitem')).toHaveTextContent('first');
+    // ErrorState must NOT render — stale-data fall-through (Story 4.3 AC4).
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('renders ErrorState on cold-load failure with Problem-Details message (4.3 AC1)', async () => {
+    server.use(
+      http.get('/api/todos', () =>
+        HttpResponse.json({ title: 'Server is down' }, { status: 500 }),
+      ),
+    );
+
+    renderWithClient(<TodoList filter="all" />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("Couldn't load your todos");
+    expect(alert.textContent).toContain('Server is down');
+    expect(screen.getByRole('button', { name: /^retry$/i })).toBeInTheDocument();
+  });
+
+  it('renders ErrorState with generic network message on non-ApiError (4.3 AC1 + AC2)', async () => {
+    server.use(http.get('/api/todos', () => HttpResponse.error()));
+
+    renderWithClient(<TodoList filter="all" />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Network error — please retry');
+  });
+
+  it('clicking Retry re-runs the query and renders the list on success (4.3 AC3)', async () => {
+    let attempts = 0;
+    server.use(
+      http.get('/api/todos', () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json({ title: 'boom' }, { status: 500 });
+        }
+        return HttpResponse.json<Todo[]>([
+          { id: '1', text: 'recovered', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+        ]);
+      }),
+    );
+
+    renderWithClient(<TodoList filter="all" />);
+
+    const retry = await screen.findByRole('button', { name: /^retry$/i });
+    fireEvent.click(retry);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('listitem')).toHaveTextContent('recovered');
+    });
+    expect(attempts).toBe(2);
   });
 });

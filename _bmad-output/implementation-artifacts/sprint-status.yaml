@@ -65,12 +65,10 @@ development_status:
   epic-3-retrospective: done
 
   # Epic 4: Resilient Feedback Under Failure
-  epic-4: in-progress
+  epic-4: done
   4-1-each-todo-shows-its-sync-state-visually: done
-  4-2-failed-mutations-surface-a-retry-affordance-and-preserve-user-input: in-progress
-  1
-
-  4-3-list-load-failures-show-a-designed-error-state: backlog
+  4-2-failed-mutations-surface-a-retry-affordance-and-preserve-user-input: done
+  4-3-list-load-failures-show-a-designed-error-state: done
   epic-4-retrospective: optional
 
   # Epic 5: Demo-Grade Polish

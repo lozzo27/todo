@@ -52,4 +52,34 @@ describe('describeMutationError', () => {
     const err = new ApiError(400, ['malformed'], 'Request failed: 400');
     expect(describeMutationError(err)).toBe('Request failed: 400');
   });
+
+  it('truncates long detail at 500 chars with ellipsis (E1)', () => {
+    const longDetail = 'a'.repeat(2000);
+    const err = new ApiError(
+      400,
+      { title: 'Validation failed', detail: longDetail },
+      'Validation failed',
+    );
+    const result = describeMutationError(err);
+    expect(result.length).toBeLessThanOrEqual(501); // 500 + ellipsis
+    expect(result.endsWith('…')).toBe(true);
+  });
+
+  it('truncates long title when no detail present (E1)', () => {
+    const longTitle = 'b'.repeat(2000);
+    const err = new ApiError(400, { title: longTitle }, longTitle);
+    const result = describeMutationError(err);
+    expect(result.length).toBeLessThanOrEqual(501);
+    expect(result.endsWith('…')).toBe(true);
+  });
+
+  it('returns empty string for AbortError DOMException (E5)', () => {
+    const err = new DOMException('aborted', 'AbortError');
+    expect(describeMutationError(err)).toBe('');
+  });
+
+  it('returns network message for non-AbortError DOMException', () => {
+    const err = new DOMException('something else', 'NotAllowedError');
+    expect(describeMutationError(err)).toBe('Network error — please retry');
+  });
 });

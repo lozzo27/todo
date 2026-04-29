@@ -120,6 +120,37 @@ describe('useTodos', () => {
     expect(capturedUrl).toBe('/api/todos?filter=completed');
   });
 
+  it('useTodos.refetch() recovers from initial 500 (4.3 query-layer)', async () => {
+    let attempts = 0;
+    server.use(
+      http.get('/api/todos', () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json({ title: 'boom' }, { status: 500 });
+        }
+        return HttpResponse.json<Todo[]>([
+          { id: '1', text: 'a', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+        ]);
+      }),
+    );
+
+    const client = makeClient();
+    const { result } = renderHook(() => useTodos(), {
+      wrapper: wrapper(client),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+
+    await result.current.refetch();
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual([
+      { id: '1', text: 'a', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+    ]);
+    expect(attempts).toBe(2);
+  });
+
   it('cache is keyed per filter — active and completed do not share a cache entry', async () => {
     server.use(http.get('/api/todos', () => HttpResponse.json([])));
 

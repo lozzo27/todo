@@ -98,6 +98,10 @@ export function TodoItem({ todo }: TodoItemProps) {
     if (result.data === todo.text) {
       setIsEditing(false);
       setErrorHint(null);
+      // Clear any prior errored update so the row doesn't keep its red border
+      // for an edit the user has just dismissed by reverting to the original text.
+      if (update.isError) update.reset();
+      setLastSubmittedText(null);
       return;
     }
     setLastSubmittedText(result.data);
@@ -163,10 +167,13 @@ export function TodoItem({ todo }: TodoItemProps) {
     .sort((a, b) => b.submittedAt - a.submittedAt)[0]?.error ?? null;
   const errorMessage = mostRecentError ? describeMutationError(mostRecentError) : '';
 
+  // When errorMessage is '' (e.g. AbortError suppression), skip the dangling
+  // "Failed to save X: " announcement and stay silent — a cancelled mutation
+  // shouldn't surface as a user-visible failure.
   const liveAnnouncement =
     syncState === 'pending'
       ? `Saving ${todo.text}`
-      : syncState === 'error'
+      : syncState === 'error' && errorMessage.length > 0
         ? `Failed to save ${todo.text}: ${errorMessage}`
         : '';
 
@@ -216,6 +223,11 @@ export function TodoItem({ todo }: TodoItemProps) {
             ref={editInputRef}
             type="text"
             value={draftText}
+            // Gate disable on composition state so an in-flight update doesn't
+            // cancel an active IME composition (CJK users mid-keystroke would
+            // lose pre-edit characters). Once compositionend fires, the next
+            // re-render picks up disabled=true.
+            disabled={update.isPending && !composingRef.current}
             onChange={(e) => {
               setDraftText(e.target.value);
               if (errorHint) setErrorHint(null);
@@ -228,7 +240,7 @@ export function TodoItem({ todo }: TodoItemProps) {
             onCompositionEnd={() => {
               composingRef.current = false;
             }}
-            className="w-full rounded border border-neutral-300 bg-white px-2 py-1 text-base text-neutral-900 outline-none focus:border-neutral-500 focus:ring-2 focus:ring-neutral-400"
+            className="w-full rounded border border-neutral-300 bg-white px-2 py-1 text-base text-neutral-900 outline-none focus:border-neutral-500 focus:ring-2 focus:ring-neutral-400 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500"
           />
           {errorHint && (
             <p
@@ -247,7 +259,8 @@ export function TodoItem({ todo }: TodoItemProps) {
           type="button"
           onClick={handleRetry}
           disabled={anyMutationPending}
-          aria-label={`Retry ${todo.text}`}
+          aria-label={`Retry ${todo.text} (replays original submission)`}
+          title="Retry original submission"
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span aria-hidden="true">⟳</span>

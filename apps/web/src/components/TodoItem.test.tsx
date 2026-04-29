@@ -807,6 +807,59 @@ describe('TodoItem (sync-state cues)', () => {
     });
   });
 
+  it('404 on delete is treated as success and does not light up the error border (B9 regression)', async () => {
+    let deleteCalls = 0;
+    server.use(
+      http.delete('/api/todos/:id', () => {
+        deleteCalls += 1;
+        return HttpResponse.json({ title: 'Todo not found' }, { status: 404 });
+      }),
+    );
+
+    renderWithClient(<TodoItem todo={baseTodo} />);
+
+    const deleteButton = screen.getByRole('button', { name: /delete/i });
+    fireEvent.click(deleteButton);
+
+    // Wait for handler to fire deterministically.
+    await waitFor(() => expect(deleteCalls).toBe(1));
+    // Allow React Query's status flip to settle.
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    });
+    const li = screen.queryByRole('listitem');
+    expect(li?.className ?? '').not.toMatch(/border-l-red-500/);
+  });
+
+  it('edit input is disabled while update is in flight (D2 regression)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.patch('/api/todos/:id', async () => {
+        await gate;
+        return HttpResponse.json<Todo>(
+          { ...baseTodo, text: 'edited' },
+          { status: 200 },
+        );
+      }),
+    );
+
+    renderWithClient(<TodoItem todo={baseTodo} />);
+    fireEvent.click(screen.getByText('buy milk'));
+    const input = screen.getByDisplayValue('buy milk') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'edited' } });
+    fireEvent.blur(input);
+
+    await waitFor(() => {
+      const inputAfter = screen.getByDisplayValue('edited') as HTMLInputElement;
+      expect(inputAfter.disabled).toBe(true);
+    });
+
+    release();
+  });
+
   it('aria-live announcement uses generic network message on non-ApiError (4.2 AC2)', async () => {
     server.use(http.patch('/api/todos/:id', () => HttpResponse.error()));
 

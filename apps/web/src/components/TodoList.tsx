@@ -1,6 +1,8 @@
 import type { FilterValue } from '@todo/shared';
+import { describeMutationError } from '../api/error-message';
 import { useTodos } from '../api/todos';
 import { EmptyState } from './EmptyState';
+import { ErrorState } from './ErrorState';
 import { LoadingState } from './LoadingState';
 import { TodoItem } from './TodoItem';
 
@@ -9,10 +11,20 @@ export interface TodoListProps {
 }
 
 export function TodoList({ filter }: TodoListProps) {
-  const { data, isLoading, isError } = useTodos(filter);
+  const { data, isLoading, isError, error, refetch, isRefetching } = useTodos(filter);
 
   if (isLoading) return <LoadingState />;
-  if (isError && !data) return null;
+  if (isError && !data) {
+    return (
+      <ErrorState
+        message={describeMutationError(error)}
+        onRetry={() => {
+          void refetch();
+        }}
+        retrying={isRefetching}
+      />
+    );
+  }
   if (!data || data.length === 0) return <EmptyState />;
 
   return (
