@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 const ConfigSchema = z.object({
@@ -8,6 +9,12 @@ const ConfigSchema = z.object({
     .pipe(z.number().int().min(1).max(65535)),
   HOST: z.string().default('127.0.0.1'),
   DB_PATH: z.string().default('./data.db'),
+  WEB_DIST_PATH: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || path.isAbsolute(v), {
+      message: 'WEB_DIST_PATH must be an absolute path',
+    }),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

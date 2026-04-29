@@ -90,4 +90,37 @@ describe('apiFetch', () => {
       body: null,
     });
   });
+
+  it('honours VITE_API_BASE override (forward-ready for split-host deployments)', async () => {
+    vi.stubEnv('VITE_API_BASE', '/v2/api');
+    vi.resetModules();
+    const fresh = await import('./client');
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(makeResponse({ ok: true }, { status: 200 }));
+    await fresh.apiFetch<{ ok: boolean }>('/todos');
+    expect(fetchMock.mock.calls[0]![0]).toBe('/v2/api/todos');
+    vi.unstubAllEnvs();
+  });
+
+  it('strips trailing slashes from VITE_API_BASE override', async () => {
+    vi.stubEnv('VITE_API_BASE', '/v2/api/');
+    vi.resetModules();
+    const fresh = await import('./client');
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(makeResponse({ ok: true }, { status: 200 }));
+    await fresh.apiFetch<{ ok: boolean }>('/todos');
+    expect(fetchMock.mock.calls[0]![0]).toBe('/v2/api/todos');
+    vi.unstubAllEnvs();
+  });
+
+  it('falls back to /api when VITE_API_BASE is the empty string', async () => {
+    vi.stubEnv('VITE_API_BASE', '');
+    vi.resetModules();
+    const fresh = await import('./client');
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(makeResponse({ ok: true }, { status: 200 }));
+    await fresh.apiFetch<{ ok: boolean }>('/todos');
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/todos');
+    vi.unstubAllEnvs();
+  });
 });

@@ -818,7 +818,7 @@ None. This is a deliberately closed system. No third-party APIs, no auth provide
 3. `useCreateTodo()` mutation fires:
    - `onMutate`: optimistically inserts a `Todo` with a temp-ID into the React Query cache, marks state `pending`.
    - Sends `POST /api/todos` with `{ text }`.
-4. Vite proxies to `http://localhost:3000/todos`.
+4. Vite proxies `/api/*` verbatim to `http://localhost:3000/api/todos` (no rewrite — dev and single-port share the unconditional `/api` prefix).
 5. Fastify route handler:
    - zod validates request body.
    - Calls `todoRepository.create({ text })`.

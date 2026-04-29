@@ -3,8 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "module": "ES2022",
-    "types": ["node"]
+    "types": ["node", "@playwright/test"]
   },
-  "include": ["tests/**/*"],
+  "include": ["tests/**/*", "playwright.config.ts", "global-teardown.ts"],
   "exclude": ["node_modules"]
 }

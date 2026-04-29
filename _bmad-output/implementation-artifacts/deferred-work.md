@@ -2,6 +2,33 @@
 
 Items deferred during code review or implementation that need to be addressed in a later story or sprint.
 
+## Deferred from: code review of story-5-3 (2026-04-29)
+
+- **`ClearQuerySchema` rejects repeated query keys** (`?completed=true&completed=true`) — pre-existing behaviour, surfaced more by the new `/api` mount path. A reverse proxy or client retry that duplicates the param 400s where the original request 204'd. Out of scope for 5.3; coerce `completed` to a single value in a follow-up. File: `apps/api/src/routes/todos.ts`.
+- **`docker compose up` re-runs `apk add python3 make g++` + `npm ci` + `npm run build` on every boot** — no Dockerfile / layer cache, no named volume for `node_modules`. Performance optimization, not a correctness gap. Revisit when the Docker path becomes a CI dependency. File: `docker-compose.yml`.
+- **E2E asserts em-dash literal copy `'No todos yet — add your first one.'`** — pre-existing test pattern (carries forward from Story 5.2's deferred items). Revisit during a UI hardening pass with `data-testid` selectors. File: `e2e/tests/happy-path.spec.ts:36`.
+- **E2E `toHaveClass(/line-through/)` couples to Tailwind utilities** — pre-existing pattern. Switch to `aria-checked` or a computed `text-decoration` style when CSS refactor lands. File: `e2e/tests/happy-path.spec.ts:54-56`.
+- **`happy-path.spec.ts` `beforeEach` performs serial `DELETE` per todo (O(N))** — `workers: 1` papers over the race today; revisit if parallelism is enabled. File: `e2e/tests/happy-path.spec.ts:14-31`.
+- **better-sqlite3 WAL journal mode is not asserted in the diff** — FR14 reliability and crash-test "0 corruption" claims rest on WAL semantics. Confirm `pragma journal_mode = wal` in the connection module and document; pre-existing concern outside Story 5.3 scope. File: `apps/api/src/db/connection.ts`.
+
+## Deferred from: code review of story-5-2 (2026-04-29)
+
+- **AC2 deviation: `--host 127.0.0.1` added to Vite command** — justified in Debug Log (IPv6 vs IPv4 mismatch on Node 20 / macOS); spec text should be amended in a future edit pass to record the requirement. File: `e2e/playwright.config.ts:38`.
+- **AC2 deviation: `cwd: '..'` on both webServer entries** — justified in Debug Log (workspace resolution from `e2e/` cwd). Consider replacing relative `'..'` with `path.resolve(__dirname, '..')` if config is ever invoked from a non-`e2e/` cwd. File: `e2e/playwright.config.ts:24,38`.
+- **AC5 deviations from spec selector strategy** — `exact: true` on locators, `.click()` instead of `.check()` for the toggle, `li input[type="text"]` instead of `input[value="..."]` for the edit input. All justified and documented in Debug Log lines 519-521. Spec text should be amended to match in a future edit pass.
+- **`globalTeardown` skipped on early webServer-init failure** — Playwright lifecycle gap (acknowledged in Completion Notes). OS tmpdir bounds the leak; revisit if leftover `todo-e2e-*.db` files become noisy in `/tmp`.
+- **`safeUnlink` only catches `ENOENT`** — Windows `EBUSY`/`EPERM` (file held by SQLite), `EACCES`/`EPERM` log but leak. Project does not target Windows; revisit if Windows support is added. File: `e2e/global-teardown.ts`.
+- **`workers: 1` + shared API/DB will cause cross-test interference once a second spec lands** — only one spec exists today. Revisit when adding a second E2E spec (worker-scoped DB or per-file teardown). File: `e2e/playwright.config.ts:14`.
+- **`forbidOnly: !!process.env.CI` allows committing `test.only(...)` locally** — minor preference; switch to `forbidOnly: true` when CI lands. File: `e2e/playwright.config.ts:9`.
+- **`trace: 'on-first-retry'` produces no local trace at `retries: 0`** — switch to `'retain-on-failure'` if local debugging surfaces a need. File: `e2e/playwright.config.ts:13-15`.
+- **`reporter: 'github'` on CI drops HTML report for failure triage** — no CI today. Use array form `[['github'], ['html', { open: 'never' }]]` when CI is added. File: `e2e/playwright.config.ts:11`.
+- **`stdout: 'pipe'` buffers child server output, can fill 64KB pipe and stall** — local-only project, low risk. Consider `'ignore'` or always-streamed if stalls surface. File: `e2e/playwright.config.ts:32-33,44-45`.
+- **No `globalTimeout` set** — single-spec ≤30s budget makes runaway pegging implausible; add when more specs land. File: `e2e/playwright.config.ts`.
+- **`playwright install chromium` in `test` script fails offline / behind proxy** — accepted v1 trade-off (idempotent on hit, downloads only on miss). Revisit if offline runs become a workflow. File: `e2e/package.json:7`.
+- **`toHaveClass(/line-through/)` couples test to Tailwind utility class** — AC5 step 4 explicitly prescribes this assertion. Revisit if styling moves to CSS variables or a `data-completed` attribute. File: `e2e/tests/happy-path.spec.ts`.
+- **Multiple text-based selectors are locale/copy-brittle** (`'No todos yet — …'`, `'Add a todo'`, todo names) — project is English-only and copy is stable in scope. Revisit if i18n is added. File: `e2e/tests/happy-path.spec.ts`.
+- **No backend verification that "Clear completed" deleted from DB** (only DOM checks) — explicitly out of scope per Story 5.2 spec; covered at integration tier. Revisit if a backend-state E2E spec is ever added.
+
 ## Deferred from: code review of story-1-1 (2026-04-28)
 
 - **Add SIGTERM/SIGINT graceful shutdown to Fastify server** — currently `process.exit(1)` on listen-failure only; no cleanup on signal. Defer to **Story 1.2** (Backend foundation with persistent storage) where the full server config and DB connection lifecycle land. File: `apps/api/src/server.ts`.

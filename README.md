@@ -13,6 +13,27 @@ npm run dev
 
 The frontend serves at **http://localhost:5173** and the API at **http://localhost:3000**.
 
+## Single-port production-style run
+
+```bash
+npm install
+npm start
+```
+
+Builds the frontend (`vite build`) and runs the API in single-port mode at <http://localhost:3000/>. The API serves the SPA bundle and `/api/*` routes from one port. Closes the production-parity gap that `npm run dev` (Vite + API on separate ports) introduces.
+
+## Docker (alternate run path)
+
+```bash
+docker compose up
+```
+
+Brings up a single `node:20-alpine` container that runs `npm ci && npm run build && npm -w apps/api run start` in single-port mode. Browser at <http://localhost:3000/> works the same as `npm start`.
+
+- The container installs `python3 make g++` once on first boot so the `better-sqlite3` source compile succeeds against musl libc.
+- The host port `3000:3000` short form binds to `127.0.0.1:3000` on the host (Docker default — no LAN exposure). Inside the container the API binds `0.0.0.0` so the published port can reach it.
+- A named volume `todo-data` (mounted at `/data`) keeps the SQLite DB hermetic to the docker stack. `docker compose down -v` removes it; `down` alone preserves it.
+
 ## Scripts
 
 | Command | What it does |
@@ -20,10 +41,10 @@ The frontend serves at **http://localhost:5173** and the API at **http://localho
 | `npm install` | Install all workspace dependencies. |
 | `npm run dev` | Start FE (Vite) and BE (Fastify) in parallel. |
 | `npm run build` | Build all workspaces (`vite build` + `tsc`). |
-| `npm test` | Run lint + type-check across all workspaces. (Unit / integration / E2E tests are added by their respective stories.) |
+| `npm test` | Run lint + type-check + unit/integration tests + Playwright E2E across all workspaces. |
 | `npm run lint` | ESLint across all workspaces. |
 | `npm run typecheck` | TypeScript `--noEmit` across all workspaces. |
-| `npm start` | Production-style single-port run (lands in Story 5.3). |
+| `npm start` | Build web + run API in single-port mode (`http://localhost:3000` serves both `/api/*` and the SPA). |
 
 ## Project layout
 
@@ -33,13 +54,33 @@ apps/
   api/       Backend API (Fastify + TS)
 packages/
   shared/    Shared types and schemas (@todo/shared)
-e2e/         End-to-end tests (Playwright; populated in Story 5.2)
+e2e/         End-to-end tests (Playwright)
 ```
+
+## Testing
+
+`npm test` runs the full quality gate: ESLint, TypeScript, Vitest (web/api/shared), and the Playwright happy-path E2E.
+
+- **First `npm test` downloads ~150 MB Chromium** for Playwright. Subsequent runs use the cached binary.
+- **Stop `npm run dev` before running `npm test`.** The E2E config sets `reuseExistingServer: false` and Vite uses `--strictPort`, so a running dev instance on `:3000`/`:5173` causes Playwright to fail fast on port collision (intentional — guarantees a hermetic test run that never touches `apps/api/data.db`).
+- The E2E suite uses an isolated SQLite file under `os.tmpdir()`, cleaned up by `globalTeardown` after the run.
+
+## Crash test
+
+```bash
+bash apps/api/scripts/crash-test.sh
+```
+
+Runs 10 cycles of SIGKILL-mid-write + restart against a hermetic temp DB on port 4001. Asserts 100 % retention of confirmed (HTTP 2xx) writes and zero DB corruption — the FR14 / NFR Reliability bar.
+
+- Expected runtime ≈ 30 s on M-series; PASS line: `PASS: 10 cycles, 200 confirmed writes retained`.
+- NOT part of `npm test` — invoke manually.
+- Requires `curl`, `jq`, `bash`. Macos default bash 3.2 is supported.
 
 ## Persistent data
 
-The SQLite database file is stored at `apps/api/data.db` (created on first run; ignored by git).
+The SQLite database file is stored at `apps/api/data.db` (created on first run; ignored by git). Override with the `DB_PATH` env variable. The Docker path uses `/data/todo.db` inside the named `todo-data` volume.
 
 ## Status
 
-Foundation in place. Active development tracked in [_bmad-output/implementation-artifacts/sprint-status.yaml](_bmad-output/implementation-artifacts/sprint-status.yaml).
+Active development tracked in [_bmad-output/implementation-artifacts/sprint-status.yaml](_bmad-output/implementation-artifacts/sprint-status.yaml).

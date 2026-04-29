@@ -14,6 +14,8 @@ export default tseslint.config(
       '**/.vite/**',
       '**/playwright-report/**',
       '**/test-results/**',
+      '**/playwright/.cache/**',
+      '**/.playwright/**',
     ],
   },
 

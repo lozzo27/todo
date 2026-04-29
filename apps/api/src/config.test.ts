@@ -37,4 +37,18 @@ describe('loadConfig', () => {
   it('rejects PORT="3.14" (not integer)', () => {
     expect(() => loadConfig({ PORT: '3.14' })).toThrow(ZodError);
   });
+
+  it('WEB_DIST_PATH absent → undefined', () => {
+    expect(loadConfig({}).WEB_DIST_PATH).toBeUndefined();
+  });
+
+  it('WEB_DIST_PATH=/path/to/dist parsed as string', () => {
+    expect(loadConfig({ WEB_DIST_PATH: '/path/to/dist' }).WEB_DIST_PATH).toBe(
+      '/path/to/dist',
+    );
+  });
+
+  it('WEB_DIST_PATH whitespace-only is dropped (normalizeEnv) → undefined', () => {
+    expect(loadConfig({ WEB_DIST_PATH: '   ' }).WEB_DIST_PATH).toBeUndefined();
+  });
 });

@@ -4,12 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "echo 'Playwright lands in Story 5.2' && exit 0"
+    "typecheck": "tsc --noEmit",
+    "test": "playwright install chromium && playwright test",
+    "test:prod": "playwright install chromium && E2E_MODE=prod playwright test"
   },
   "dependencies": {
     "@todo/shared": "*"
   },
   "devDependencies": {
+    "@playwright/test": "^1.49.0",
     "typescript": "~6.0.2"
   }
 }

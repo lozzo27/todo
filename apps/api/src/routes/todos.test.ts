@@ -32,7 +32,7 @@ describe('POST /todos', () => {
   it('creates a todo and returns 201 with the API shape', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'buy milk' },
     });
 
@@ -47,7 +47,7 @@ describe('POST /todos', () => {
   it('rejects empty text with 400 + Problem-Details', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: '' },
     });
 
@@ -62,7 +62,7 @@ describe('POST /todos', () => {
   it('rejects whitespace-only text with 400', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: '   ' },
     });
 
@@ -76,7 +76,7 @@ describe('POST /todos', () => {
   it('rejects malformed body (missing text) with 400', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: {},
     });
 
@@ -90,7 +90,7 @@ describe('POST /todos', () => {
   it('does not insert a row when validation fails', async () => {
     await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: '' },
     });
 
@@ -109,29 +109,29 @@ describe('GET /todos', () => {
   }> {
     const a1 = (await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'active 1' },
     })).json();
     const a2 = (await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'active 2' },
     })).json();
     const c1 = (await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'completed 1' },
     })).json();
     await app.inject({
       method: 'PATCH',
-      url: `/todos/${c1.id}`,
+      url: `/api/todos/${c1.id}`,
       payload: { completed: true },
     });
     return { active1: a1, active2: a2, completed1: c1 };
   }
 
   it('returns an empty array on a fresh DB', async () => {
-    const res = await app.inject({ method: 'GET', url: '/todos' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([]);
   });
@@ -139,7 +139,7 @@ describe('GET /todos', () => {
   it('?filter=active returns only completed=false rows', async () => {
     const { active1, active2 } = await seedMixed();
 
-    const res = await app.inject({ method: 'GET', url: '/todos?filter=active' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos?filter=active' });
 
     expect(res.statusCode).toBe(200);
     const list = res.json() as { id: string; completed: boolean }[];
@@ -151,7 +151,7 @@ describe('GET /todos', () => {
   it('?filter=completed returns only completed=true rows', async () => {
     const { completed1 } = await seedMixed();
 
-    const res = await app.inject({ method: 'GET', url: '/todos?filter=completed' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos?filter=completed' });
 
     expect(res.statusCode).toBe(200);
     const list = res.json() as { id: string; completed: boolean }[];
@@ -163,7 +163,7 @@ describe('GET /todos', () => {
   it('?filter=all returns all rows', async () => {
     await seedMixed();
 
-    const res = await app.inject({ method: 'GET', url: '/todos?filter=all' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos?filter=all' });
 
     expect(res.statusCode).toBe(200);
     expect((res.json() as unknown[]).length).toBe(3);
@@ -172,14 +172,14 @@ describe('GET /todos', () => {
   it('no filter param returns all rows (defaults to all)', async () => {
     await seedMixed();
 
-    const res = await app.inject({ method: 'GET', url: '/todos' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos' });
 
     expect(res.statusCode).toBe(200);
     expect((res.json() as unknown[]).length).toBe(3);
   });
 
   it('?filter=foo returns 400 + Problem-Details with errors[0].path === "filter"', async () => {
-    const res = await app.inject({ method: 'GET', url: '/todos?filter=foo' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos?filter=foo' });
 
     expect(res.statusCode).toBe(400);
     const body = res.json();
@@ -189,7 +189,7 @@ describe('GET /todos', () => {
   });
 
   it('?filter= (empty value) returns 400 + Problem-Details with errors[0].path === "filter"', async () => {
-    const res = await app.inject({ method: 'GET', url: '/todos?filter=' });
+    const res = await app.inject({ method: 'GET', url: '/api/todos?filter=' });
 
     expect(res.statusCode).toBe(400);
     const body = res.json();
@@ -201,12 +201,12 @@ describe('GET /todos', () => {
   it('returns the array of created todos after a POST', async () => {
     const post = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'buy milk' },
     });
     const created = post.json();
 
-    const get = await app.inject({ method: 'GET', url: '/todos' });
+    const get = await app.inject({ method: 'GET', url: '/api/todos' });
     expect(get.statusCode).toBe(200);
     const list = get.json();
     expect(list).toHaveLength(1);
@@ -218,13 +218,13 @@ describe('GET /todos', () => {
     for (const text of texts) {
       const res = await app.inject({
         method: 'POST',
-        url: '/todos',
+        url: '/api/todos',
         payload: { text },
       });
       expect(res.statusCode).toBe(201);
     }
 
-    const get = await app.inject({ method: 'GET', url: '/todos' });
+    const get = await app.inject({ method: 'GET', url: '/api/todos' });
     expect(get.statusCode).toBe(200);
     const list = get.json() as { text: string }[];
     expect(list).toHaveLength(3);
@@ -236,7 +236,7 @@ describe('PATCH /todos/:id', () => {
   async function createTodo(text = 'task'): Promise<{ id: string; text: string; completed: boolean; createdAt: string }> {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text },
     });
     return res.json();
@@ -247,7 +247,7 @@ describe('PATCH /todos/:id', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { completed: true },
     });
 
@@ -263,13 +263,13 @@ describe('PATCH /todos/:id', () => {
     const created = await createTodo();
     await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { completed: true },
     });
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { completed: false },
     });
 
@@ -281,13 +281,13 @@ describe('PATCH /todos/:id', () => {
     const created = await createTodo('old');
     await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { completed: true },
     });
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { text: 'edited' },
     });
 
@@ -301,7 +301,7 @@ describe('PATCH /todos/:id', () => {
   it('returns 404 + Problem-Details on unknown id', async () => {
     const res = await app.inject({
       method: 'PATCH',
-      url: '/todos/00000000-0000-7000-8000-000000000000',
+      url: '/api/todos/00000000-0000-7000-8000-000000000000',
       payload: { completed: true },
     });
 
@@ -315,7 +315,7 @@ describe('PATCH /todos/:id', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: {},
     });
 
@@ -329,7 +329,7 @@ describe('PATCH /todos/:id', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { completed: 'yes' },
     });
 
@@ -345,7 +345,7 @@ describe('PATCH /todos/:id', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { text: '   ' },
     });
 
@@ -378,7 +378,7 @@ describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
     it(`PATCH /todos/${malformed} → 400 + errors[0].path === "id"`, async () => {
       const res = await app.inject({
         method: 'PATCH',
-        url: `/todos/${malformed}`,
+        url: `/api/todos/${malformed}`,
         payload: { completed: true },
       });
 
@@ -392,7 +392,7 @@ describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
     it(`DELETE /todos/${malformed} → 400 + errors[0].path === "id"`, async () => {
       const res = await app.inject({
         method: 'DELETE',
-        url: `/todos/${malformed}`,
+        url: `/api/todos/${malformed}`,
       });
 
       expect(res.statusCode).toBe(400);
@@ -407,7 +407,7 @@ describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
     // Seed a row so the DB has state to check.
     const created = (await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'keeper' },
     })).json();
 
@@ -417,7 +417,7 @@ describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: '/todos/not-a-uuid',
+      url: '/api/todos/not-a-uuid',
       payload: { completed: true },
     });
     expect(res.statusCode).toBe(400);
@@ -437,24 +437,24 @@ describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
   it('DELETE on malformed id does NOT remove any row', async () => {
     const created = (await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text: 'keeper' },
     })).json();
 
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos/not-a-uuid',
+      url: '/api/todos/not-a-uuid',
     });
     expect(res.statusCode).toBe(400);
 
-    const list = (await app.inject({ method: 'GET', url: '/todos' })).json() as { id: string }[];
+    const list = (await app.inject({ method: 'GET', url: '/api/todos' })).json() as { id: string }[];
     expect(list.map((t) => t.id)).toContain(created.id);
   });
 
   it('PATCH well-formed v7 but unknown id → 404 (existing semantics preserved)', async () => {
     const res = await app.inject({
       method: 'PATCH',
-      url: `/todos/${VALID_UNKNOWN_V7}`,
+      url: `/api/todos/${VALID_UNKNOWN_V7}`,
       payload: { completed: true },
     });
 
@@ -465,7 +465,7 @@ describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
   it('DELETE well-formed v7 but unknown id → 404 (existing semantics preserved)', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: `/todos/${VALID_UNKNOWN_V7}`,
+      url: `/api/todos/${VALID_UNKNOWN_V7}`,
     });
 
     expect(res.statusCode).toBe(404);
@@ -477,7 +477,7 @@ describe('DELETE /todos/:id', () => {
   async function createTodo(text = 'task'): Promise<{ id: string; text: string; completed: boolean; createdAt: string }> {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text },
     });
     return res.json();
@@ -488,20 +488,20 @@ describe('DELETE /todos/:id', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
     });
 
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
 
-    const get = await app.inject({ method: 'GET', url: '/todos' });
+    const get = await app.inject({ method: 'GET', url: '/api/todos' });
     expect(get.json()).toEqual([]);
   });
 
   it('returns 404 + Problem-Details on unknown id', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos/00000000-0000-7000-8000-000000000000',
+      url: '/api/todos/00000000-0000-7000-8000-000000000000',
     });
 
     expect(res.statusCode).toBe(404);
@@ -515,11 +515,11 @@ describe('DELETE /todos/:id', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/todos/${b.id}`,
+      url: `/api/todos/${b.id}`,
     });
     expect(res.statusCode).toBe(204);
 
-    const get = await app.inject({ method: 'GET', url: '/todos' });
+    const get = await app.inject({ method: 'GET', url: '/api/todos' });
     const list = get.json() as { id: string }[];
     expect(list).toHaveLength(2);
     expect(list.map((t) => t.id)).toEqual([a.id, c.id]);
@@ -529,17 +529,17 @@ describe('DELETE /todos/:id', () => {
     const created = await createTodo();
     await app.inject({
       method: 'PATCH',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
       payload: { completed: true },
     });
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
     });
     expect(res.statusCode).toBe(204);
 
-    const get = await app.inject({ method: 'GET', url: '/todos' });
+    const get = await app.inject({ method: 'GET', url: '/api/todos' });
     expect(get.json()).toEqual([]);
   });
 });
@@ -548,7 +548,7 @@ describe('DELETE /todos?completed=true', () => {
   async function createTodo(text: string): Promise<{ id: string }> {
     const res = await app.inject({
       method: 'POST',
-      url: '/todos',
+      url: '/api/todos',
       payload: { text },
     });
     return res.json();
@@ -557,7 +557,7 @@ describe('DELETE /todos?completed=true', () => {
   async function markCompleted(id: string): Promise<void> {
     await app.inject({
       method: 'PATCH',
-      url: `/todos/${id}`,
+      url: `/api/todos/${id}`,
       payload: { completed: true },
     });
   }
@@ -572,16 +572,16 @@ describe('DELETE /todos?completed=true', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=true',
+      url: '/api/todos?completed=true',
     });
 
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
 
-    const remaining = (await app.inject({ method: 'GET', url: '/todos' })).json() as { id: string }[];
+    const remaining = (await app.inject({ method: 'GET', url: '/api/todos' })).json() as { id: string }[];
     expect(remaining.map((t) => t.id)).toEqual([a1.id, a2.id]);
 
-    const completedFilter = (await app.inject({ method: 'GET', url: '/todos?filter=completed' })).json() as unknown[];
+    const completedFilter = (await app.inject({ method: 'GET', url: '/api/todos?filter=completed' })).json() as unknown[];
     expect(completedFilter).toEqual([]);
   });
 
@@ -591,33 +591,33 @@ describe('DELETE /todos?completed=true', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=true',
+      url: '/api/todos?completed=true',
     });
 
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
 
-    const list = (await app.inject({ method: 'GET', url: '/todos' })).json() as { id: string }[];
+    const list = (await app.inject({ method: 'GET', url: '/api/todos' })).json() as { id: string }[];
     expect(list.map((t) => t.id)).toEqual([a1.id, a2.id]);
   });
 
   it('with an empty DB → 204 + empty body; list still returns []', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=true',
+      url: '/api/todos?completed=true',
     });
 
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
 
-    const list = (await app.inject({ method: 'GET', url: '/todos' })).json();
+    const list = (await app.inject({ method: 'GET', url: '/api/todos' })).json();
     expect(list).toEqual([]);
   });
 
   it('with ?completed=false → 400 + errors[0].path === "completed"', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=false',
+      url: '/api/todos?completed=false',
     });
 
     expect(res.statusCode).toBe(400);
@@ -630,7 +630,7 @@ describe('DELETE /todos?completed=true', () => {
   it('with NO query param at all (DELETE /todos) → 400 + errors[0].path === "completed"', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos',
+      url: '/api/todos',
     });
 
     expect(res.statusCode).toBe(400);
@@ -643,7 +643,7 @@ describe('DELETE /todos?completed=true', () => {
   it('with ?completed=1 → 400 (literal is the string "true", not "1")', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=1',
+      url: '/api/todos?completed=1',
     });
 
     expect(res.statusCode).toBe(400);
@@ -657,7 +657,7 @@ describe('DELETE /todos?completed=true', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=true&extra=foo',
+      url: '/api/todos?completed=true&extra=foo',
     });
 
     expect(res.statusCode).toBe(204);
@@ -669,18 +669,18 @@ describe('DELETE /todos?completed=true', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/todos/${created.id}`,
+      url: `/api/todos/${created.id}`,
     });
 
     expect(res.statusCode).toBe(204);
-    const list = (await app.inject({ method: 'GET', url: '/todos' })).json();
+    const list = (await app.inject({ method: 'GET', url: '/api/todos' })).json();
     expect(list).toEqual([]);
   });
 
   it('with repeated ?completed=true&completed=false → 400 + errors[0].path === "completed"', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos?completed=true&completed=false',
+      url: '/api/todos?completed=true&completed=false',
     });
 
     expect(res.statusCode).toBe(400);
@@ -693,7 +693,7 @@ describe('DELETE /todos?completed=true', () => {
   it('DELETE /todos/ (trailing slash, empty :id) routes deterministically', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: '/todos/',
+      url: '/api/todos/',
     });
 
     // After Story 5.1 AC6 (per-id UUID v7 validation), Fastify routes the

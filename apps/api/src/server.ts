@@ -41,12 +41,15 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('SIGINT', () => void shutdown('SIGINT'));
 
 try {
-  const { PORT, HOST, DB_PATH } = loadConfig();
+  const { PORT, HOST, DB_PATH, WEB_DIST_PATH } = loadConfig();
   db = openDb(DB_PATH);
   applySchema(db);
-  app = await buildApp({ db, logger: true });
+  app = await buildApp({ db, logger: true, webDistPath: WEB_DIST_PATH });
   await app.listen({ port: PORT, host: HOST });
-  app.log.info(`api listening on http://${HOST}:${PORT}, db at ${db.name}`);
+  app.log.info(
+    `api listening on http://${HOST}:${PORT}, db at ${db.name}` +
+      (WEB_DIST_PATH ? `, web served from ${WEB_DIST_PATH}` : ''),
+  );
 } catch (err) {
   console.error('[server] failed to start:', err);
   if (db) {
