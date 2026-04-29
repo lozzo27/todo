@@ -1,5 +1,4 @@
 {
-  "enabledMcpjsonServers": ["chrome-devtools"],
   "permissions": {
     "allow": [
       "Bash(npm install *)",
@@ -162,7 +161,13 @@
       "Bash(npm -w apps/web exec -- vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary)",
       "Read(//Users/danielesordi/**)",
       "Bash(npx -y chrome-devtools-mcp@latest --help)",
-      "Bash(command -v nvm)"
+      "Bash(command -v nvm)",
+      "Bash(git -C /Users/danielesordi/code/todo status --short)",
+      "Bash(git -C /Users/danielesordi/code/todo branch --show-current)",
+      "Bash(git -C /Users/danielesordi/code/todo diff .claude/settings.local.json)",
+      "Bash(git -C /Users/danielesordi/code/todo log --oneline .claude/settings.local.json)",
+      "Bash(git -C /Users/danielesordi/code/todo add .claude/settings.local.json)",
+      "Bash(git -C /Users/danielesordi/code/todo commit -m ' *)"
     ],
     "additionalDirectories": [
       "/tmp"
