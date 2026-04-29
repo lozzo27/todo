@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -416,6 +417,160 @@ describe('TodoApp', () => {
     expect(
       screen.getByRole('button', { name: 'Completed' }).getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('Story 5.1 AC1: Tab traverses every interactive element in logical order with no traps', async () => {
+    const user = userEvent.setup();
+    const seed: Todo[] = [
+      { id: '1', text: 'alpha', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+      { id: '2', text: 'beta', completed: true, createdAt: '2026-04-28T00:00:01.000Z' },
+    ];
+    server.use(http.get('/api/todos', () => HttpResponse.json(seed)));
+
+    renderWithClient(<TodoApp />);
+
+    await screen.findByText('alpha');
+
+    const newTodo = document.getElementById('new-todo') as HTMLInputElement;
+    const allFilter = screen.getByRole('button', { name: 'All' });
+    const checkboxes = screen.getAllByRole('checkbox');
+    const row1Edit = screen.getByRole('button', { name: 'alpha' });
+    const row1Delete = screen.getByRole('button', { name: 'Delete alpha' });
+    const row2Edit = screen.getByRole('button', { name: 'beta' });
+    const row2Delete = screen.getByRole('button', { name: 'Delete beta' });
+    const clearCompleted = screen.getByRole('button', {
+      name: /clear completed/i,
+    });
+
+    const expected = [
+      newTodo,
+      allFilter,
+      checkboxes[0],
+      row1Edit,
+      row1Delete,
+      checkboxes[1],
+      row2Edit,
+      row2Delete,
+      clearCompleted,
+    ];
+
+    // Pre-tab: focus is on body.
+    expect(document.activeElement).toBe(document.body);
+
+    for (const target of expected) {
+      await user.tab();
+      expect(document.activeElement).toBe(target);
+    }
+
+    // One more Tab past the last stop must leave the document tab order
+    // entirely (jsdom's userEvent moves focus to <body> when there is no next
+    // tabbable). This proves: (a) no FilterBar button traps focus on Tab-out,
+    // and (b) the new-todo input was already visited at the start, so the
+    // sequence terminates rather than cycling silently inside the toolbar.
+    await user.tab();
+    const finalFocus = document.activeElement;
+    expect(finalFocus).toBe(document.body);
+    // Defence-in-depth: explicitly rule out every FilterBar button — a future
+    // change that adds a roving wrap-around inside the toolbar would otherwise
+    // pass `toBe(document.body)` only by coincidence.
+    expect(finalFocus).not.toBe(allFilter);
+    expect(finalFocus).not.toBe(
+      screen.getByRole('button', { name: 'Active' }),
+    );
+    expect(finalFocus).not.toBe(
+      screen.getByRole('button', { name: 'Completed' }),
+    );
+  });
+
+  it('Story 5.1 AC1: every focused element exposes a visible focus indicator class', async () => {
+    const user = userEvent.setup();
+    const seed: Todo[] = [
+      { id: '1', text: 'alpha', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+      { id: '2', text: 'beta', completed: true, createdAt: '2026-04-28T00:00:01.000Z' },
+    ];
+    server.use(http.get('/api/todos', () => HttpResponse.json(seed)));
+
+    renderWithClient(<TodoApp />);
+    await screen.findByText('alpha');
+
+    // Tab to each interactive control and assert it carries the project-wide
+    // focus indicator: `focus-visible:ring-neutral-700` (≥10:1 contrast on
+    // white per AC9). Single strict pattern across all 9 stops — broader
+    // alternations weaken the contract.
+    const stopCount = 9;
+    for (let i = 0; i < stopCount; i += 1) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement;
+      expect(el.className).toMatch(/focus-visible:ring-neutral-700/);
+    }
+  });
+
+  it('Story 5.1 AC1: Shift+Tab reverses the focus order without trap', async () => {
+    const user = userEvent.setup();
+    const seed: Todo[] = [
+      { id: '1', text: 'alpha', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+    ];
+    server.use(http.get('/api/todos', () => HttpResponse.json(seed)));
+
+    renderWithClient(<TodoApp />);
+    await screen.findByText('alpha');
+
+    // Tab forward to the row's delete button, then Shift+Tab back.
+    const newTodo = document.getElementById('new-todo') as HTMLInputElement;
+    const allFilter = screen.getByRole('button', { name: 'All' });
+    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+    const editButton = screen.getByRole('button', { name: 'alpha' });
+    const deleteButton = screen.getByRole('button', { name: 'Delete alpha' });
+
+    await user.tab(); // newTodo
+    await user.tab(); // allFilter
+    await user.tab(); // checkbox
+    await user.tab(); // editButton
+    await user.tab(); // deleteButton
+    expect(document.activeElement).toBe(deleteButton);
+
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(editButton);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(checkbox);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(allFilter);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(newTodo);
+  });
+
+  it('Story 5.1 AC1: error-state Tab order — #new-todo → filter → ErrorState retry → (ClearCompleted disabled, skipped)', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/todos', () =>
+        HttpResponse.json({ title: 'boom' }, { status: 500 }),
+      ),
+    );
+
+    renderWithClient(<TodoApp />);
+
+    const errorRetry = await screen.findByRole('button', { name: /retry/i });
+
+    const newTodo = document.getElementById('new-todo') as HTMLInputElement;
+    const allFilter = screen.getByRole('button', { name: 'All' });
+    const clearCompleted = screen.getByRole('button', {
+      name: /clear completed/i,
+    }) as HTMLButtonElement;
+
+    // ClearCompleted is disabled because hasCompleted is false on error
+    // (allTodos.data is undefined).
+    expect(clearCompleted.disabled).toBe(true);
+
+    await user.tab();
+    expect(document.activeElement).toBe(newTodo);
+    await user.tab();
+    expect(document.activeElement).toBe(allFilter);
+    await user.tab();
+    expect(document.activeElement).toBe(errorRetry);
+
+    // Next tab should NOT land on the disabled ClearCompleted button.
+    await user.tab();
+    expect(document.activeElement).not.toBe(clearCompleted);
   });
 
   it('shows the new todo optimistically and then matches the server response', async () => {

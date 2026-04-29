@@ -72,7 +72,7 @@ export function NewTodoInput() {
         onKeyDown={handleKeyDown}
         placeholder="What needs doing?"
         autoComplete="off"
-        className="w-full rounded-md border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 shadow-sm outline-none focus:border-neutral-500 focus:ring-2 focus:ring-neutral-400"
+        className="w-full rounded-md border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 shadow-sm outline-none focus:border-neutral-500 focus-visible:ring-2 focus-visible:ring-neutral-700"
       />
       {hint && (
         <p

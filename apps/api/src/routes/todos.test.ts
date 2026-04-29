@@ -356,6 +356,123 @@ describe('PATCH /todos/:id', () => {
   });
 });
 
+describe(':id param validation (UUID v7) — PATCH and DELETE', () => {
+  // A well-formed UUID v7 (passes schema; row may or may not exist).
+  const VALID_UNKNOWN_V7 = '00000000-0000-7000-8000-000000000000';
+  // Malformed candidates that must be rejected at the edge.
+  const MALFORMED_IDS = [
+    'not-a-uuid',
+    // UUID v0 (all-zero) — version nibble = 0, fails the `7` requirement.
+    '00000000-0000-0000-0000-000000000000',
+    // UUID v1 — version nibble = 1, fails the `7` requirement.
+    '01234567-89ab-1def-0123-456789abcdef',
+    // UUID v4 — version nibble = 4, fails the `7` requirement.
+    '12345678-1234-4234-8234-123456789abc',
+    // Valid v7 hex but uppercase — schema is lowercase-only.
+    '01890A5D-AC96-7A31-BC5A-C0E1D2F3A4B5',
+    // Wrong length.
+    'abc',
+  ];
+
+  for (const malformed of MALFORMED_IDS) {
+    it(`PATCH /todos/${malformed} → 400 + errors[0].path === "id"`, async () => {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/todos/${malformed}`,
+        payload: { completed: true },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(Array.isArray(body.errors)).toBe(true);
+      expect(body.errors.length).toBeGreaterThan(0);
+      expect(body.errors[0].path).toBe('id');
+    });
+
+    it(`DELETE /todos/${malformed} → 400 + errors[0].path === "id"`, async () => {
+      const res = await app.inject({
+        method: 'DELETE',
+        url: `/todos/${malformed}`,
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(Array.isArray(body.errors)).toBe(true);
+      expect(body.errors.length).toBeGreaterThan(0);
+      expect(body.errors[0].path).toBe('id');
+    });
+  }
+
+  it('PATCH on malformed id does NOT modify any row (no DB side effect)', async () => {
+    // Seed a row so the DB has state to check.
+    const created = (await app.inject({
+      method: 'POST',
+      url: '/todos',
+      payload: { text: 'keeper' },
+    })).json();
+
+    const before = db
+      .prepare(`SELECT COUNT(*) AS n FROM todos`)
+      .get() as { n: number };
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/todos/not-a-uuid',
+      payload: { completed: true },
+    });
+    expect(res.statusCode).toBe(400);
+
+    const after = db
+      .prepare(`SELECT COUNT(*) AS n FROM todos`)
+      .get() as { n: number };
+    expect(after.n).toBe(before.n);
+
+    // The seeded row is unchanged (still active).
+    const row = db
+      .prepare(`SELECT completed FROM todos WHERE id = ?`)
+      .get(created.id) as { completed: number };
+    expect(row.completed).toBe(0);
+  });
+
+  it('DELETE on malformed id does NOT remove any row', async () => {
+    const created = (await app.inject({
+      method: 'POST',
+      url: '/todos',
+      payload: { text: 'keeper' },
+    })).json();
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/todos/not-a-uuid',
+    });
+    expect(res.statusCode).toBe(400);
+
+    const list = (await app.inject({ method: 'GET', url: '/todos' })).json() as { id: string }[];
+    expect(list.map((t) => t.id)).toContain(created.id);
+  });
+
+  it('PATCH well-formed v7 but unknown id → 404 (existing semantics preserved)', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/todos/${VALID_UNKNOWN_V7}`,
+      payload: { completed: true },
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json().title).toBe('Todo not found');
+  });
+
+  it('DELETE well-formed v7 but unknown id → 404 (existing semantics preserved)', async () => {
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/todos/${VALID_UNKNOWN_V7}`,
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json().title).toBe('Todo not found');
+  });
+});
+
 describe('DELETE /todos/:id', () => {
   async function createTodo(text = 'task'): Promise<{ id: string; text: string; completed: boolean; createdAt: string }> {
     const res = await app.inject({
@@ -579,14 +696,14 @@ describe('DELETE /todos?completed=true', () => {
       url: '/todos/',
     });
 
-    // Either: bulk handler with missing `completed` (400 + path 'completed'),
-    // or per-id handler with empty id (404). Pin whichever Fastify chose so a
-    // future routing regression surfaces.
-    expect([400, 404]).toContain(res.statusCode);
-    if (res.statusCode === 400) {
-      const body = res.json();
-      expect(Array.isArray(body.errors)).toBe(true);
-      expect(body.errors[0].path).toBe('completed');
-    }
+    // After Story 5.1 AC6 (per-id UUID v7 validation), Fastify routes the
+    // trailing slash to the per-id handler with an empty `:id`, which 400s on
+    // the malformed id. Pin to 400+id so a router regression — e.g., a
+    // Fastify upgrade that returns to body-validation-first or 404 — surfaces
+    // explicitly rather than silently passing under a permissive OR-clause.
+    expect(res.statusCode).toBe(400);
+    const body = res.json();
+    expect(Array.isArray(body.errors)).toBe(true);
+    expect(body.errors[0].path).toBe('id');
   });
 });

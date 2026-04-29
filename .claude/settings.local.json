@@ -79,7 +79,25 @@
       "Bash(pkill -f 'apps/api.*dev')",
       "Bash(python3 /Users/danielesordi/code/todo/_bmad/scripts/resolve_customization.py --skill /Users/danielesordi/code/todo/.claude/skills/bmad-dev-story --key workflow.on_complete)",
       "Bash(grep -n \"^}\\);$\\\\|^describe\\(\" /Users/danielesordi/code/todo/apps/web/src/components/TodoItem.test.tsx)",
-      "Bash(grep -n \"describe\\\\|^}\\);$\\\\|clears\" /Users/danielesordi/code/todo/apps/web/src/components/NewTodoInput.test.tsx)"
+      "Bash(grep -n \"describe\\\\|^}\\);$\\\\|clears\" /Users/danielesordi/code/todo/apps/web/src/components/NewTodoInput.test.tsx)",
+      "Bash(git -C /Users/danielesordi/code/todo log --oneline -10)",
+      "Bash(npm -w apps/web exec -- vitest run src/lib/normalize-aria-label.test.ts)",
+      "Bash(npm -w apps/web exec -- vitest run src/components/TodoItem.test.tsx src/lib/normalize-aria-label.test.ts)",
+      "Bash(npm -w apps/web exec -- vitest run src/components/TodoItem.test.tsx)",
+      "Bash(npm -w apps/web install --save-dev @testing-library/user-event)",
+      "Bash(npm -w apps/web exec -- vitest run src/components/FilterBar.test.tsx)",
+      "Bash(npm -w apps/web exec -- vitest run src/components/ClearCompletedButton.test.tsx)",
+      "Bash(npm -w apps/web exec -- vitest run src/components/TodoApp.test.tsx)",
+      "Bash(xxd /Users/danielesordi/code/todo/apps/web/src/lib/normalize-aria-label.ts)",
+      "Bash(awk 'NR==3' /Users/danielesordi/code/todo/apps/web/src/lib/normalize-aria-label.ts)",
+      "Bash(xxd)",
+      "Bash(awk '/^##/ {print NR\": \"$0}' /Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/5-1-all-primary-actions-are-operable-very-keyboard-alone.md)",
+      "Bash(awk '/^##/ {print NR\": \"$0}' /Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/5-1-all-primary-actions-are-operable-via-keyboard-alone.md)",
+      "Bash(awk '/normalizeAriaLabel|ZERO_WIDTH|WHITESPACE_RUN|2\\\\.1/ {print NR\": \"$0}' /Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/5-1-all-primary-actions-are-operable-via-keyboard-alone.md)",
+      "Bash(python3 /tmp/fix_spec.py)",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(python3)",
+      "Bash(awk '/Status/ {print NR\": \"$0}' /Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/5-1-all-primary-actions-are-operable-via-keyboard-alone.md)"
     ]
   }
 }

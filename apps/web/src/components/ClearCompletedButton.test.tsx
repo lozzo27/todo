@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -135,6 +136,80 @@ describe('<ClearCompletedButton />', () => {
     await waitFor(() => expect(button.disabled).toBe(false));
 
     expect(deleteCalls).toBe(1);
+  });
+
+  it('Story 5.1 AC10: Enter activates when enabled', async () => {
+    const user = userEvent.setup();
+    let deleteCalls = 0;
+    server.use(
+      http.delete('/api/todos', () => {
+        deleteCalls += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithClient(<ClearCompletedButton disabled={false} />);
+
+    const button = screen.getByRole('button', {
+      name: /clear completed/i,
+    }) as HTMLButtonElement;
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(deleteCalls).toBe(1));
+  });
+
+  it('Story 5.1 AC10: Space activates when enabled', async () => {
+    const user = userEvent.setup();
+    let deleteCalls = 0;
+    server.use(
+      http.delete('/api/todos', () => {
+        deleteCalls += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithClient(<ClearCompletedButton disabled={false} />);
+
+    const button = screen.getByRole('button', {
+      name: /clear completed/i,
+    }) as HTMLButtonElement;
+    button.focus();
+    await user.keyboard('{ }');
+
+    await waitFor(() => expect(deleteCalls).toBe(1));
+  });
+
+  it('Story 5.1 AC10: disabled removes the button from tab sequence (native HTML behavior)', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: {
+              queries: { retry: false },
+              mutations: { retry: false },
+            },
+          })
+        }
+      >
+        <button type="button">before</button>
+        <ClearCompletedButton disabled={true} />
+        <button type="button">after</button>
+      </QueryClientProvider>,
+    );
+
+    const before = screen.getByRole('button', { name: 'before' });
+    const after = screen.getByRole('button', { name: 'after' });
+    const clear = screen.getByRole('button', { name: /clear completed/i });
+
+    before.focus();
+    await user.tab();
+
+    // Disabled button is NOT focusable; Tab skips it.
+    expect(document.activeElement).toBe(after);
+    expect(document.activeElement).not.toBe(clear);
   });
 
   it('re-enables and accepts a follow-up click after a 5xx error', async () => {

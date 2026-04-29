@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -131,7 +132,7 @@ describe('TodoItem (read mode)', () => {
     await waitFor(() => expect(body).toEqual({ completed: false }));
   });
 
-  it('keyboard: pressing Space on the focused checkbox toggles it (FR24)', async () => {
+  it('keyboard: pressing Space on the focused checkbox toggles it (Story 5.1 AC2)', async () => {
     let body: { completed?: boolean } | null = null;
     server.use(
       http.patch('/api/todos/:id', async ({ request, params }) => {
@@ -144,10 +145,11 @@ describe('TodoItem (read mode)', () => {
     );
 
     renderWithClient(<TodoItem todo={baseTodo} />);
+    const user = userEvent.setup();
     const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
     checkbox.focus();
     expect(document.activeElement).toBe(checkbox);
-    fireEvent.click(checkbox);
+    await user.keyboard('{ }');
 
     await waitFor(() => expect(body).toEqual({ completed: true }));
   });
@@ -175,6 +177,51 @@ describe('TodoItem (inline edit mode)', () => {
     expect(document.activeElement).toBe(input);
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe('buy milk'.length);
+  });
+
+  it('keyboard: Enter on the focused edit-text button enters edit mode (Story 5.1 AC3)', async () => {
+    renderWithClient(<TodoItem todo={baseTodo} />);
+    const user = userEvent.setup();
+
+    const editButton = screen.getByRole('button', { name: 'buy milk' });
+    editButton.focus();
+    expect(document.activeElement).toBe(editButton);
+
+    await user.keyboard('{Enter}');
+
+    const input = await screen.findByDisplayValue('buy milk');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keyboard: Space on the focused edit-text button enters edit mode (Story 5.1 AC3)', async () => {
+    renderWithClient(<TodoItem todo={baseTodo} />);
+    const user = userEvent.setup();
+
+    const editButton = screen.getByRole('button', { name: 'buy milk' });
+    editButton.focus();
+    expect(document.activeElement).toBe(editButton);
+
+    await user.keyboard('{ }');
+
+    const input = await screen.findByDisplayValue('buy milk');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keyboard: Escape on the edit input cancels and restores focus to the read-mode button (Story 5.1 AC3)', async () => {
+    renderWithClient(<TodoItem todo={baseTodo} />);
+    const user = userEvent.setup();
+
+    const editButton = screen.getByRole('button', { name: 'buy milk' });
+    editButton.focus();
+    await user.keyboard('{Enter}');
+
+    const input = (await screen.findByDisplayValue('buy milk')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'edited' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+
+    // Read-mode button is back; focus restored to it.
+    const restored = await screen.findByRole('button', { name: 'buy milk' });
+    expect(document.activeElement).toBe(restored);
   });
 
   it('clicking the label does NOT toggle the checkbox (label-for behavior is suppressed)', async () => {
@@ -448,6 +495,138 @@ describe('TodoItem (delete button)', () => {
     expect(label).not.toMatch(/"/);
   });
 
+  it('aria-label normalizes long text: 100 chars → "Delete <59-chars>… (truncated)" (Story 5.1 AC7)', () => {
+    const longText = 'a'.repeat(100);
+    renderWithClient(<TodoItem todo={{ ...baseTodo, text: longText }} />);
+    const deleteButton = screen.getByRole('button', {
+      name: /^Delete /,
+    });
+    const label = deleteButton.getAttribute('aria-label') ?? '';
+    expect(label).toBe(`Delete ${'a'.repeat(59)}…`);
+    // Visible text remains the raw 100-char string (normalization is aria-only).
+    expect(screen.getByRole('button', { name: longText })).toBeInTheDocument();
+  });
+
+  it('aria-label normalizes whitespace: \\n and \\t collapse to single spaces (Story 5.1 AC7)', () => {
+    renderWithClient(
+      <TodoItem todo={{ ...baseTodo, text: 'foo\nbar\tbaz' }} />,
+    );
+    const deleteButton = screen.getByRole('button', { name: /^Delete / });
+    expect(deleteButton.getAttribute('aria-label')).toBe('Delete foo bar baz');
+  });
+
+  it('Story 5.1 AC8: focus shifts to next-row delete on row 2 of 3', async () => {
+    const todos: Todo[] = [
+      { id: '1', text: 'row-1', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+      { id: '2', text: 'row-2', completed: false, createdAt: '2026-04-28T00:00:01.000Z' },
+      { id: '3', text: 'row-3', completed: false, createdAt: '2026-04-28T00:00:02.000Z' },
+    ];
+
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnMount: true },
+        mutations: { retry: false },
+      },
+    });
+    server.use(
+      http.delete('/api/todos/:id', () => new HttpResponse(null, { status: 204 })),
+    );
+
+    render(
+      <QueryClientProvider client={client}>
+        <ul>
+          {todos.map((t) => (
+            <TodoItem key={t.id} todo={t} />
+          ))}
+        </ul>
+      </QueryClientProvider>,
+    );
+
+    const row2Delete = screen.getByRole('button', { name: 'Delete row-2' });
+    const row3Delete = screen.getByRole('button', { name: 'Delete row-3' });
+
+    row2Delete.focus();
+    expect(document.activeElement).toBe(row2Delete);
+
+    fireEvent.click(row2Delete);
+
+    // Focus must shift synchronously to row 3's delete BEFORE optimistic unmount.
+    expect(document.activeElement).toBe(row3Delete);
+  });
+
+  it('Story 5.1 AC8: focus shifts to previous-row delete when last row is deleted', async () => {
+    const todos: Todo[] = [
+      { id: '1', text: 'row-1', completed: false, createdAt: '2026-04-28T00:00:00.000Z' },
+      { id: '2', text: 'row-2', completed: false, createdAt: '2026-04-28T00:00:01.000Z' },
+    ];
+
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnMount: true },
+        mutations: { retry: false },
+      },
+    });
+    server.use(
+      http.delete('/api/todos/:id', () => new HttpResponse(null, { status: 204 })),
+    );
+
+    render(
+      <QueryClientProvider client={client}>
+        <ul>
+          {todos.map((t) => (
+            <TodoItem key={t.id} todo={t} />
+          ))}
+        </ul>
+      </QueryClientProvider>,
+    );
+
+    const row1Delete = screen.getByRole('button', { name: 'Delete row-1' });
+    const row2Delete = screen.getByRole('button', { name: 'Delete row-2' });
+
+    row2Delete.focus();
+    fireEvent.click(row2Delete);
+
+    expect(document.activeElement).toBe(row1Delete);
+  });
+
+  it('Story 5.1 AC8: focus falls back to #new-todo when only row is deleted', async () => {
+    // Stand up a #new-todo input outside the list so the fallback selector finds it.
+    // try/finally guarantees cleanup even when an assertion throws — without it
+    // a failure leaks the input into document.body and pollutes subsequent
+    // tests that look up `#new-todo`.
+    const fallback = document.createElement('input');
+    fallback.id = 'new-todo';
+    document.body.appendChild(fallback);
+
+    try {
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnMount: true },
+          mutations: { retry: false },
+        },
+      });
+      server.use(
+        http.delete('/api/todos/:id', () => new HttpResponse(null, { status: 204 })),
+      );
+
+      render(
+        <QueryClientProvider client={client}>
+          <ul>
+            <TodoItem todo={baseTodo} />
+          </ul>
+        </QueryClientProvider>,
+      );
+
+      const deleteButton = screen.getByRole('button', { name: /Delete buy milk/i });
+      deleteButton.focus();
+      fireEvent.click(deleteButton);
+
+      expect(document.activeElement).toBe(fallback);
+    } finally {
+      fallback.remove();
+    }
+  });
+
   it('delete button is hidden in edit mode (not rendered, not just disabled)', () => {
     renderWithClient(<TodoItem todo={baseTodo} />);
     fireEvent.click(screen.getByText('buy milk'));
@@ -515,6 +694,65 @@ describe('TodoItem (sync-state cues)', () => {
     expect(
       screen.getByRole('button', { name: /retry/i }),
     ).toBeInTheDocument();
+  });
+
+  it('keyboard: retry button activates on Enter (Story 5.1 AC10)', async () => {
+    let attempts = 0;
+    server.use(
+      http.patch('/api/todos/:id', () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json({ title: 'boom' }, { status: 500 });
+        }
+        return HttpResponse.json<Todo>(
+          { ...baseTodo, completed: true },
+          { status: 200 },
+        );
+      }),
+    );
+
+    renderWithClient(<TodoItem todo={baseTodo} />);
+    const user = userEvent.setup();
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    const retry = (await screen.findByRole('button', {
+      name: /retry/i,
+    })) as HTMLButtonElement;
+    // After the first PATCH errored, the toggle mutation is no longer pending,
+    // so `anyMutationPending` is false and the retry button is enabled. Lock
+    // this so a future change that keeps a mutation flagged as pending past
+    // the error doesn't silently disable the retry — `focus()` on a disabled
+    // button is a no-op and the keyboard activation below would never fire.
+    expect(retry.disabled).toBe(false);
+    retry.focus();
+    expect(document.activeElement).toBe(retry);
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(attempts).toBe(2));
+  });
+
+  it('keyboard: retry button is reachable via Tab from the focused delete button (Story 5.1 AC10)', async () => {
+    server.use(
+      http.patch('/api/todos/:id', () =>
+        HttpResponse.json({ title: 'boom' }, { status: 500 }),
+      ),
+    );
+
+    renderWithClient(<TodoItem todo={baseTodo} />);
+    const user = userEvent.setup();
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    const retry = await screen.findByRole('button', { name: /retry/i });
+    const deleteButton = screen.getByRole('button', { name: /^Delete /i });
+
+    deleteButton.focus();
+    expect(document.activeElement).toBe(deleteButton);
+
+    await user.tab();
+
+    expect(document.activeElement).toBe(retry);
   });
 
   it('clicking retry re-invokes the failing mutation with the same payload', async () => {

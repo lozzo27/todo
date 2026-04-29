@@ -1,10 +1,21 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { TodoTextSchema, type Todo } from '@todo/shared';
 import { describeMutationError } from '../api/error-message';
 import { useDeleteTodo, useToggleTodo, useUpdateTodo } from '../api/todos';
 import { useTodoSyncState } from '../api/sync-state';
+import { normalizeAriaLabel } from '../lib/normalize-aria-label';
 
 const VALIDATION_HINT = 'Text cannot be empty.';
+
+function focusableOrNull(button: HTMLButtonElement | null | undefined) {
+  return button && !button.disabled ? button : null;
+}
 
 export interface TodoItemProps {
   todo: Todo;
@@ -125,9 +136,35 @@ export function TodoItem({ todo }: TodoItemProps) {
     ? 'line-through text-neutral-500'
     : 'text-neutral-900';
 
+  const ariaText = normalizeAriaLabel(todo.text);
   const checkboxAriaLabel = todo.completed
-    ? `Mark ${todo.text} as incomplete`
-    : `Mark ${todo.text} as complete`;
+    ? `Mark ${ariaText} as incomplete`
+    : `Mark ${ariaText} as complete`;
+
+  // WCAG 2.4.3: when the focused row is removed, move focus to a deterministic
+  // surviving element BEFORE the optimistic unmount strands focus on <body>.
+  // Order: next sibling's delete → previous sibling's delete → #new-todo.
+  // Native <button> translates Enter → click, so this also covers keyboard
+  // activation; no separate onKeyDown is needed.
+  function handleDeleteClick(event: MouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    const li = button.closest('li');
+    // Skip disabled siblings — `focus()` on a disabled button silently no-ops,
+    // stranding focus on <body>. Fall through to the next candidate instead.
+    const nextDelete = focusableOrNull(
+      li?.nextElementSibling?.querySelector<HTMLButtonElement>(
+        'button[aria-label^="Delete "]',
+      ),
+    );
+    const prevDelete = focusableOrNull(
+      li?.previousElementSibling?.querySelector<HTMLButtonElement>(
+        'button[aria-label^="Delete "]',
+      ),
+    );
+    const fallback = document.getElementById('new-todo') as HTMLInputElement | null;
+    (nextDelete ?? prevDelete ?? fallback)?.focus();
+    deleteTodo.mutate({ id: todo.id });
+  }
 
   function handleRetry() {
     // Retry every errored mutation independently; user intent on retry click
@@ -202,15 +239,15 @@ export function TodoItem({ todo }: TodoItemProps) {
             type="button"
             onClick={startEditing}
             disabled={deleteTodo.isPending}
-            className={`min-w-0 flex-1 truncate rounded text-left ${completedClasses} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-60`}
+            className={`min-w-0 flex-1 truncate rounded text-left ${completedClasses} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 disabled:cursor-not-allowed disabled:opacity-60`}
           >
             {todo.text}
           </button>
           <button
             type="button"
-            onClick={() => deleteTodo.mutate({ id: todo.id })}
+            onClick={handleDeleteClick}
             disabled={deleteTodo.isPending}
-            aria-label={`Delete ${todo.text}`}
+            aria-label={`Delete ${ariaText}`}
             className="flex h-6 w-6 items-center justify-center rounded text-neutral-500 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span aria-hidden="true">×</span>
@@ -240,7 +277,7 @@ export function TodoItem({ todo }: TodoItemProps) {
             onCompositionEnd={() => {
               composingRef.current = false;
             }}
-            className="w-full rounded border border-neutral-300 bg-white px-2 py-1 text-base text-neutral-900 outline-none focus:border-neutral-500 focus:ring-2 focus:ring-neutral-400 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500"
+            className="w-full rounded border border-neutral-300 bg-white px-2 py-1 text-base text-neutral-900 outline-none focus:border-neutral-500 focus-visible:ring-2 focus-visible:ring-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500"
           />
           {errorHint && (
             <p
@@ -259,7 +296,7 @@ export function TodoItem({ todo }: TodoItemProps) {
           type="button"
           onClick={handleRetry}
           disabled={anyMutationPending}
-          aria-label={`Retry ${todo.text} (replays original submission)`}
+          aria-label={`Retry ${ariaText} (replays original submission)`}
           title="Retry original submission"
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
         >

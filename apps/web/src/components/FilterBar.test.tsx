@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { FilterValue } from '@todo/shared';
 import { FilterBar } from './FilterBar';
 
 describe('FilterBar', () => {
@@ -122,6 +125,84 @@ describe('FilterBar', () => {
 
     fireEvent.keyDown(completed, { key: 'Home' });
     expect(all).toHaveFocus();
+  });
+
+  it('Story 5.1 AC4: ArrowRight from "Completed" wraps to "All"', () => {
+    render(<FilterBar selected="all" onChange={() => {}} />);
+    const completed = screen.getByRole('button', { name: 'Completed' });
+    completed.focus();
+    fireEvent.keyDown(completed, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: 'All' })).toHaveFocus();
+  });
+
+  it('Story 5.1 AC4: ArrowLeft from "All" wraps to "Completed"', () => {
+    render(<FilterBar selected="all" onChange={() => {}} />);
+    const all = screen.getByRole('button', { name: 'All' });
+    all.focus();
+    fireEvent.keyDown(all, { key: 'ArrowLeft' });
+    expect(screen.getByRole('button', { name: 'Completed' })).toHaveFocus();
+  });
+
+  it('Story 5.1 AC4: single tab stop — Tab leaves the toolbar after one stop (APG)', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <FilterBar selected="all" onChange={() => {}} />
+        <button type="button">after</button>
+      </>,
+    );
+
+    const before = screen.getByRole('button', { name: 'before' });
+    const all = screen.getByRole('button', { name: 'All' });
+    const after = screen.getByRole('button', { name: 'after' });
+
+    before.focus();
+    expect(document.activeElement).toBe(before);
+
+    await user.tab();
+    expect(document.activeElement).toBe(all);
+
+    await user.tab();
+    expect(document.activeElement).toBe(after);
+
+    // None of the FilterBar buttons should hold focus past the single stop.
+    expect(screen.getByRole('button', { name: 'Active' })).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Completed' })).not.toHaveFocus();
+  });
+
+  it('Story 5.1 AC4: Enter on a focusable filter button selects it (aria-pressed flips)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Harness() {
+      // Stateful wrapper so aria-pressed reflects the post-click selected state.
+      const [selected, setSelected] = useState<FilterValue>('all');
+      return (
+        <FilterBar
+          selected={selected}
+          onChange={(v) => {
+            onChange(v);
+            setSelected(v);
+          }}
+        />
+      );
+    }
+    render(<Harness />);
+
+    const all = screen.getByRole('button', { name: 'All' });
+    all.focus();
+    fireEvent.keyDown(all, { key: 'ArrowRight' });
+
+    const active = screen.getByRole('button', { name: 'Active' });
+    expect(active).toHaveFocus();
+    // userEvent.keyboard('{Enter}') simulates the full keyboard activation
+    // pipeline (keydown → keypress → click → keyup) on a focused <button>,
+    // so a regression that prevents Enter activation (e.g. a stray
+    // event.preventDefault on keyDown) actually surfaces here.
+    await user.keyboard('{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith('active');
+    expect(active.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('arrow-key navigation moves focus only — selection still requires click/Enter', () => {

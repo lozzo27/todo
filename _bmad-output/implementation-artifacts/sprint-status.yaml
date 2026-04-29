@@ -1,5 +1,5 @@
 # generated: 2026-04-28
-# last_updated: 2026-04-29
+# last_updated: 2026-04-29 (Story 5.1 → done)
 # project: todo
 # project_key: NOKEY
 # tracking_system: file-system
@@ -72,8 +72,8 @@ development_status:
   epic-4-retrospective: optional
 
   # Epic 5: Demo-Grade Polish
-  epic-5: backlog
-  5-1-all-primary-actions-are-operable-via-keyboard-alone: backlog
+  epic-5: in-progress
+  5-1-all-primary-actions-are-operable-via-keyboard-alone: done
   5-2-playwright-happy-path-e2e-test-green: backlog
   5-3-demo-readiness-verification-single-command-readme-crash-test: backlog
   epic-5-retrospective: optional
