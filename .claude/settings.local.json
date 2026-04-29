@@ -145,7 +145,17 @@
       "Bash(grep -n \"url:\\\\s*['\\\\\\\\\\\\`]/\" apps/web/src/api/todos.test.tsx)",
       "Bash(npm -w apps/api test -- --run src/app.test.ts)",
       "Bash(awk '/^## Tasks \\\\/ Subtasks/,/^## Spec Validation/' /Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/5-3-demo-readiness-verification-single-command-readme-crash-test.md)",
-      "Bash(npm -w e2e test)"
+      "Bash(npm -w e2e test)",
+      "Bash(docker compose *)",
+      "Bash(docker --version)",
+      "Bash(docker info *)",
+      "Bash(git commit -m ' *)",
+      "Bash(code -r \"/Users/danielesordi/code/todo\" \"/Users/danielesordi/code/todo/_bmad-output/implementation-artifacts/spec-dockerize-api-and-web.md\")",
+      "Bash(git -C /Users/danielesordi/code/todo log --oneline -5 docker-compose.yml)",
+      "Bash(docker-compose config *)"
+    ],
+    "additionalDirectories": [
+      "/tmp"
     ]
   }
 }
