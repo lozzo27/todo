@@ -25,14 +25,14 @@ Builds the frontend (`vite build`) and runs the API in single-port mode at <http
 ## Docker (alternate run path)
 
 ```bash
-docker compose up
+docker compose up --build
 ```
 
-Brings up a single `node:20-alpine` container that runs `npm ci && npm run build && npm -w apps/api run start` in single-port mode. Browser at <http://localhost:3000/> works the same as `npm start`.
+Builds two production images and starts a two-service stack: `api` (Fastify + SQLite, internal-only) and `web` (nginx serving the Vite build, also reverse-proxying `/api/*` to `api:3000`). Browser at <http://localhost:8080/>.
 
-- The container installs `python3 make g++` once on first boot so the `better-sqlite3` source compile succeeds against musl libc.
-- The host port `3000:3000` short form binds to `127.0.0.1:3000` on the host (Docker default — no LAN exposure). Inside the container the API binds `0.0.0.0` so the published port can reach it.
-- A named volume `todo-data` (mounted at `/data`) keeps the SQLite DB hermetic to the docker stack. `docker compose down -v` removes it; `down` alone preserves it.
+- Each service uses a multi-stage `Dockerfile` ([apps/api/Dockerfile](apps/api/Dockerfile), [apps/web/Dockerfile](apps/web/Dockerfile)). Final stages run as a non-root user (`node` for api, `nginx` uid 101 for web) and have a `HEALTHCHECK`.
+- The `web` service publishes `127.0.0.1:8080` (no LAN exposure). The `api` service is reachable only on the compose network.
+- A named volume `todo-data` (mounted at `/data` in the api container) keeps the SQLite DB hermetic to the docker stack. `docker compose down -v` removes it; `down` alone preserves it.
 
 ## Scripts
 

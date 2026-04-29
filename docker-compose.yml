@@ -1,19 +1,30 @@
 services:
-  todo:
-    image: node:20-alpine
-    working_dir: /app
-    command: sh -c "apk add --no-cache python3 make g++ && npm ci && npm run build && WEB_DIST_PATH=/app/apps/web/dist HOST=0.0.0.0 npm -w apps/api run start"
-    ports:
-      - "127.0.0.1:3000:3000"
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    init: true
     environment:
+      NODE_ENV: "production"
       HOST: "0.0.0.0"
       PORT: "3000"
-      WEB_DIST_PATH: "/app/apps/web/dist"
       DB_PATH: "/data/todo.db"
     volumes:
-      - .:/app
-      - todo-node-modules:/app/node_modules
       - todo-data:/data
+    expose:
+      - "3000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
-  todo-node-modules:
   todo-data:
